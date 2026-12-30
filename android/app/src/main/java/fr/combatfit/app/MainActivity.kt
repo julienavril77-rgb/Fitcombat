@@ -5,6 +5,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Environment
 import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
@@ -83,4 +86,25 @@ class TimerBridge(private val context: Context) {
     @JavascriptInterface fun isTimerRunning(): Boolean = context.getSharedPreferences(RestTimerService.PREFS, Context.MODE_PRIVATE).getBoolean("running", false)
     @JavascriptInterface fun getEndAt(): Long = context.getSharedPreferences(RestTimerService.PREFS, Context.MODE_PRIVATE).getLong("endAt", 0L)
     @JavascriptInterface fun getRemainingSeconds(): Int = context.getSharedPreferences(RestTimerService.PREFS, Context.MODE_PRIVATE).getInt("remaining", 0)
+    @JavascriptInterface fun saveJson(json: String): String {
+        return try {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, "combatfit-sauvegarde.json")
+                put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: return "Création du fichier refusée"
+            resolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                ?: return "Écriture du fichier impossible"
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            "OK"
+        } catch (e: Exception) {
+            e.message ?: "Erreur inconnue"
+        }
+    }
 }
