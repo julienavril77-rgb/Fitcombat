@@ -414,8 +414,11 @@ function startFloatingTimer(){
     return;
   }
 
-  state.timer.duration = 120;
-  state.timer.endAt = Date.now() + 120000;
+  // Reprendre le temps restant après une pause ; ne réinitialiser que si le temps est épuisé.
+  if (!state.timer.duration || state.timer.duration <= 0) {
+    state.timer.duration = Number(document.getElementById("restRange")?.value || 120);
+  }
+  state.timer.endAt = Date.now() + state.timer.duration * 1000;
   state.timer.running = true;
   sounded = false;
   try { persist(); } catch(e) { /* le compte à rebours fonctionne même si le stockage est bloqué */ }
@@ -512,9 +515,21 @@ function renderSessionList(){document.getElementById("sessionList").innerHTML=se
   });
   function finish(){if(!active)return;active=false;timer.classList.remove('is-dragging');if(moved){const r=timer.getBoundingClientRect();place(r.left,r.top,true);}}
   timer.addEventListener('pointerup',finish);timer.addEventListener('pointercancel',finish);
+  let pendingTap=null;
   timer.addEventListener('click',e=>{
     if(moved){e.preventDefault();e.stopImmediatePropagation();moved=false;return;}
-    startFloatingTimer();
+    // Un premier appui met en pause/reprend. Deux appuis rapprochés réinitialisent.
+    if(pendingTap){
+      clearTimeout(pendingTap);
+      pendingTap=null;
+      resetTimer();
+      showToast("Minuteur réinitialisé");
+      return;
+    }
+    pendingTap=setTimeout(()=>{
+      pendingTap=null;
+      startFloatingTimer();
+    },280);
   });
   window.addEventListener('resize',()=>{const r=timer.getBoundingClientRect();if(timer.style.left)place(r.left,r.top,true);});
 })();
